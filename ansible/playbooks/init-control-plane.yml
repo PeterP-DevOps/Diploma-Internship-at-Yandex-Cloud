@@ -1,0 +1,16 @@
+---
+- name: Initialize Kubernetes Control Plane
+  hosts: control_plane
+  become: true
+  tasks:
+    - name: Initialize Kubernetes cluster
+      ansible.builtin.command:
+        argv:
+          - kubeadm
+          - init
+          - --kubernetes-version=v1.37.4
+          - --apiserver-advertise-address=10.20.1.27
+          - --apiserver-cert-extra-sans=127.0.0.1
+          - --pod-network-cidr=10.244.0.0/16
+          - --cri-socket=unix:///run/containerd/containerd.sock
+        creates: /etc/kubernetes/admin.conf

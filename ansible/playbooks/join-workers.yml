@@ -1,0 +1,27 @@
+---
+- name: Generate Kubernetes join command
+  hosts: control_plane
+  become: true
+  tasks:
+    - name: Generate temporary join command
+      ansible.builtin.command:
+        argv:
+          - kubeadm
+          - token
+          - create
+          - --ttl
+          - 30m
+          - --print-join-command
+      register: kubeadm_join_command
+      changed_when: true
+      no_log: true
+
+- name: Join Kubernetes Worker nodes
+  hosts: workers
+  become: true
+  tasks:
+    - name: Join Worker to Kubernetes cluster
+      ansible.builtin.command:
+        argv: "{{ hostvars['diploma-cp'].kubeadm_join_command.stdout.split() + ['--cri-socket=unix:///run/containerd/containerd.sock'] }}"
+        creates: /etc/kubernetes/kubelet.conf
+      no_log: true

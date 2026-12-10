@@ -1,0 +1,65 @@
+---
+- name: Prepare Ubuntu servers for Kubernetes
+  hosts: kubernetes
+  become: true
+
+  tasks:
+    - name: Update APT package index
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install basic system packages
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - apt-transport-https
+          - software-properties-common
+          - socat
+          - conntrack
+          - ipset
+          - ipvsadm
+          - ebtables
+          - ethtool
+        state: present
+
+    - name: Verify that swap is disabled
+      ansible.builtin.command: swapon --show --noheadings
+      register: swap_status
+      changed_when: false
+      failed_when: swap_status.stdout | length > 0
+
+    - name: Configure kernel modules for Kubernetes
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/k8s.conf
+        content: |
+          overlay
+          br_netfilter
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Load required kernel modules
+      ansible.builtin.modprobe:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - overlay
+        - br_netfilter
+
+    - name: Configure sysctl parameters for Kubernetes
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-kubernetes-cri.conf
+        content: |
+          net.bridge.bridge-nf-call-iptables = 1
+          net.bridge.bridge-nf-call-ip6tables = 1
+          net.ipv4.ip_forward = 1
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Apply sysctl parameters
+      ansible.builtin.command: sysctl --system
+      changed_when: false

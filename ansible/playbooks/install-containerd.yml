@@ -1,0 +1,43 @@
+---
+- name: Add Docker repository for containerd
+  hosts: kubernetes
+  become: true
+
+  tasks:
+    - name: Create directory for APT keyrings
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Download Docker repository GPG key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Add Docker APT repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/docker.sources
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          Types: deb
+          URIs: https://download.docker.com/linux/ubuntu
+          Suites: {{ ansible_distribution_release }}
+          Components: stable
+          Architectures: amd64
+          Signed-By: /etc/apt/keyrings/docker.asc
+
+    - name: Update APT package index
+      ansible.builtin.apt:
+        update_cache: true
+    - name: Install containerd
+      ansible.builtin.apt:
+        name: "containerd.io=2.3.6-1~ubuntu.22.04~jammy"
+        state: present

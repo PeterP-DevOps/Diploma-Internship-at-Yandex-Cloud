@@ -190,3 +190,98 @@
 Исходные конфигурационные файлы находятся в каталоге:
 
 [ССылка на манифесты](terraform/infrastructure)
+
+### Создание Kubernetes кластера
+
+#### Создание виртуальных машин:
+
+Для развертывания Kubernetes-кластера с помощью Terraform созданы три виртуальные машины Compute Cloud: одна управляющая нода Control Plane и две рабочие ноды Worker.
+
+Для обеспечения отказоустойчивости узлы размещены в трех разных зонах доступности Yandex Cloud:
+
+- diploma-control-plane — зона ru-central1-a, подсеть diploma-subnet-a;
+
+- diploma-worker-1 — зона ru-central1-d, подсеть diploma-subnet-d;
+
+- diploma-worker-2 — зона ru-central1-e, подсеть diploma-subnet-e.
+
+Для подключения к виртуальным машинам настроен SSH-доступ. Для доступа к рабочим узлам Kubernetes используется схема Bastion Host. В роли промежуточного SSH-сервера выступает виртуальная машина Control Plane. Отдельная виртуальная машина Bastion не создавалась. Подключение к Control Plane выполняется по публичному IP-адресу. Подключение к Worker 1 и Worker 2 выполняется через Control Plane с использованием механизма SSH ProxyJump и внутренних IP-адресов.
+
+![7](screenshots/7_virtual_machines.png)
+
+[Ссылка на манифест виртуальных машин](terraform/infrastructure/instances.tf)
+
+Установка Kubernetes-компонентов kubelet, kubeadm и kubectl версии 1.37.4 на трех виртуальных машинах с помощью Ansible:
+
+[Ссылка на playbook установки Kubernetes](ansible/playbooks/install-kubernetes.yml)
+
+![8](screenshots/8_kubernetes_packages.png)
+
+#### Подготовка виртуальных машин с помощью Ansible
+
+На всех трех виртуальных машинах выполнены следующие действия:
+
+- отключение swap;
+
+- установка необходимых системных пакетов;
+
+- настройка сетевых параметров ядра Linux;
+
+- загрузка модулей overlay и br_netfilter;
+
+- установка и настройка containerd;
+
+- настройка SystemdCgroup для containerd;
+
+- подключение официального репозитория Kubernetes;
+
+- установка kubelet, kubeadm и kubectl версии 1.37.4.
+
+Конфигурационные файлы Ansible находятся в каталоге:
+
+[Ссылка на конфигурацию Ansible](ansible)
+
+Основные playbook:
+
+[Подготовка системы](ansible/playbooks/prepare-system.yml)
+
+[Установка containerd](ansible/playbooks/prepare-system.yml)
+
+[Настройка containerd](ansible/playbooks/prepare-system.yml)
+
+[Настройка репозитория Kubernetes](ansible/playbooks/prepare-system.yml)
+
+[Установка Kubernetes](ansible/playbooks/prepare-system.yml)
+
+Для создания Kubernetes-кластера на управляющей ноде выполнена инициализация с помощью kubeadm.
+В качестве сетевого диапазона Pod использован CIDR 10.244.0.0/16
+Управляющий узел Control Plane: diploma-control-plane с внутренним IP-адресом 10.20.1.27
+
+После инициализации Control Plane к кластеру подключены две рабочие ноды:
+
+diploma-worker-1 — 10.20.2.32
+
+diploma-worker-2 — 10.20.3.7
+
+Настройка сетевого взаимодействия Kubernetes:
+Для организации сетевого взаимодействия между Pod установлен сетевой плагин Flannel.
+
+Используется подсеть Pod 10.244.0.0/16 и механизм VXLAN.
+
+Манифест Flannel - [Ссылка на манифест Flannel](kubernetes/network/flannel.yml)
+
+Настройка доступа к Kubernetes-кластеру:
+
+Для управления кластером на управляющей машине ELK настроен файл ~/.kube/config.Подключение к Kubernetes API выполняется через SSH-туннель к Control Plane. В конфигурации kubectl используется локальный адрес 127.0.0.1:6443, который перенаправляется на внутренний адрес API Server управляющей ноды.
+
+Все три узла Kubernetes находятся в состоянии Ready:
+
+![9](screenshots/9_kubernetes_nodes.png)
+
+Системные компоненты Kubernetes успешно запущены:
+
+![10](screenshots/10_kubernetes_pods.png)
+
+Сетевой плагин Flannel работает на всех трех узлах:
+
+![10](screenshots/11_flannel_daemonset.png)
