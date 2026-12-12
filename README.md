@@ -284,4 +284,48 @@ diploma-worker-2 — 10.20.3.7
 
 Сетевой плагин Flannel работает на всех трех узлах:
 
-![10](screenshots/11_flannel_daemonset.png)
+![11](screenshots/11_flannel_daemonset.png)
+
+### Создание тестового приложения
+
+Для проверки работы Kubernetes подготовлено тестовое веб-приложение на основе статической версии сайта EasySchool.
+Исходный код приложения размещен в отдельном Git-репозитории:
+
+[easyschool-test-app](https://github.com/PeterP-DevOps/easyschool-test-app)
+
+В Dockerfile используется базовый образ nginx:alpine. В образ копируются конфигурация Nginx и статические файлы приложения.
+
+Для сборки Docker-образа использована команда:
+
+```
+docker buildx build --load -t easyschool-test-app:1.0 
+
+```
+
+
+![12](screenshots/12_test_app_repository.png)
+
+Локальная проверка статической версии тестового веб-приложения:
+
+![13](screenshots/13_static_site_preview.png)
+
+Сборка Docker-образа и запуск тестового веб-приложения в контейнере:
+
+Для запуска контейнера:
+
+```
+docker run -d \
+  --name easyschool-test-app \
+  -p 8080:80 \
+  easyschool-test-app:1.0
+```
+
+После запуска приложение доступно локально по адресу http://127.0.0.1:8080/
+
+Работоспособность проверена с помощью HTTP-запроса. Сервер возвращает ответ HTTP/1.1 200 OK
+
+![14](screenshots/14_docker_container_running.png)
+
+![14](screenshots/14_docker_container_running2.png)
+
+
